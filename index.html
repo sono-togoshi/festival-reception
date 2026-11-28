@@ -1,0 +1,251 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>文化祭 受付案内</title>
+<style>
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  padding: 20px;
+  font-family: sans-serif;
+  background: #f3f6fa;
+  color: #263445;
+  text-align: center;
+}
+main {
+  max-width: 520px;
+  margin: 30px auto;
+  padding: 28px 20px;
+  background: white;
+  border-radius: 16px;
+  box-shadow: 0 3px 14px #0001;
+}
+h1 { font-size: 25px; margin: 5px 0 25px; }
+.label { color: #526579; font-size: 17px; }
+.number {
+  font-size: clamp(64px, 18vw, 100px);
+  font-weight: bold;
+  color: #1769aa;
+  margin: 12px 0;
+}
+.time {
+  font-size: 32px;
+  font-weight: bold;
+  margin: 12px 0;
+}
+.note { color: #64748b; font-size: 14px; }
+button, input {
+  font: inherit;
+  padding: 12px;
+  border-radius: 8px;
+}
+button {
+  border: 0;
+  background: #1769aa;
+  color: white;
+  cursor: pointer;
+}
+input {
+  width: 100%;
+  border: 1px solid #aab6c4;
+  margin: 8px 0 16px;
+}
+button:disabled { opacity: .5; }
+#adminLink {
+  position: fixed;
+  right: 12px;
+  bottom: 10px;
+  background: transparent;
+  color: #64748b;
+  font-size: 13px;
+}
+#adminArea { display: none; }
+#message { min-height: 24px; color: #b42318; }
+#updateButton { width: 100%; margin-top: 10px; }
+</style>
+</head>
+<body>
+
+<main>
+  <section id="viewArea">
+    <h1>文化祭 受付案内</h1>
+    <div class="label">ただいまの呼び出し番号</div>
+    <div class="number" id="calledNumber">---</div>
+    <div class="label">来場予定時刻</div>
+    <div class="time" id="arrivalTime">確認中</div>
+    <p class="note" id="statusNote">最新情報を取得しています</p>
+  </section>
+
+  <section id="loginArea" style="display:none;">
+    <h1>管理コード入力</h1>
+    <input id="adminCode" type="password"
+      inputmode="numeric" placeholder="管理コード">
+    <button id="loginButton">次へ</button>
+    <p id="loginMessage"></p>
+  </section>
+
+  <section id="adminArea">
+    <h1>受付管理</h1>
+    <div class="label">呼び出し番号</div>
+    <input id="numberInput" type="number" min="1" max="10000">
+    <div class="label">来場予定時刻</div>
+    <input id="timeInput" type="time">
+    <button id="updateButton">更新する</button>
+    <p id="message"></p>
+  </section>
+</main>
+
+<button id="adminLink">⚙ 管理</button>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const SUPABASE_URL =
+  "https://bjbbavxylfrzilyrqwti.supabase.co";
+
+const SUPABASE_PUBLISHABLE_KEY =
+  "sb_publishable_6ktgiI-oo0vfBcxhUhONSA_QPunFo-1";
+
+const FUNCTION_URL =
+  SUPABASE_URL + "/functions/v1/reception-update";
+
+const db = supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_PUBLISHABLE_KEY
+);
+
+const viewArea = document.getElementById("viewArea");
+const loginArea = document.getElementById("loginArea");
+const adminArea = document.getElementById("adminArea");
+const adminLink = document.getElementById("adminLink");
+
+let currentNumber = 0;
+let enteredCode = "";
+
+async function loadStatus() {
+  const { data, error } = await db
+    .from("reception_status")
+    .select("called_number, arrival_time, updated_at")
+    .eq("id", 1)
+    .single();
+
+  if (error) {
+    document.getElementById("statusNote").textContent =
+      "情報を取得できません。再読み込みしてください。";
+    return;
+  }
+
+  currentNumber = data.called_number;
+
+  document.getElementById("calledNumber").textContent =
+    currentNumber === 0 ? "受付前" : currentNumber + "番まで";
+
+  document.getElementById("arrivalTime").textContent =
+    data.arrival_time
+      ? data.arrival_time.slice(0, 5) + " 頃"
+      : "未設定";
+
+  document.getElementById("statusNote").textContent =
+    "最新情報を表示しています";
+}
+
+function showView() {
+  viewArea.style.display = "block";
+  loginArea.style.display = "none";
+  adminArea.style.display = "none";
+  adminLink.style.display = "block";
+  enteredCode = "";
+  document.getElementById("adminCode").value = "";
+  loadStatus();
+}
+
+adminLink.addEventListener("click", () => {
+  viewArea.style.display = "none";
+  loginArea.style.display = "block";
+  adminArea.style.display = "none";
+  adminLink.style.display = "none";
+  document.getElementById("loginMessage").textContent = "";
+});
+
+document.getElementById("loginButton")
+.addEventListener("click", () => {
+  const code = document.getElementById("adminCode").value;
+
+  if (!code) {
+    document.getElementById("loginMessage").textContent =
+      "管理コードを入力してください";
+    return;
+  }
+
+  enteredCode = code;
+  document.getElementById("numberInput").value =
+    currentNumber + 1;
+  document.getElementById("timeInput").value = "";
+
+  loginArea.style.display = "none";
+  adminArea.style.display = "block";
+  document.getElementById("message").textContent = "";
+});
+
+document.getElementById("updateButton")
+.addEventListener("click", async () => {
+  const button = document.getElementById("updateButton");
+  const number = Number(
+    document.getElementById("numberInput").value
+  );
+  const time = document.getElementById("timeInput").value;
+  const message = document.getElementById("message");
+
+  if (!Number.isInteger(number) || number <= currentNumber) {
+    message.textContent =
+      "前回より大きい番号を入力してください";
+    return;
+  }
+
+  if (!time) {
+    message.textContent = "時刻を入力してください";
+    return;
+  }
+
+  button.disabled = true;
+  message.textContent = "更新しています…";
+
+  try {
+    const response = await fetch(FUNCTION_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "apikey": SUPABASE_PUBLISHABLE_KEY,
+        "Authorization": "Bearer " + SUPABASE_PUBLISHABLE_KEY
+      },
+      body: JSON.stringify({
+        code: enteredCode,
+        called_number: number,
+        arrival_time: time
+      })
+    });
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+      message.textContent =
+        result.error || "更新できませんでした";
+      button.disabled = false;
+      return;
+    }
+
+    showView();
+
+  } catch (error) {
+    message.textContent = "通信に失敗しました";
+    button.disabled = false;
+  }
+});
+
+loadStatus();
+setInterval(loadStatus, 5000);
+</script>
+</body>
+</html>
