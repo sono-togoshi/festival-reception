@@ -93,7 +93,8 @@ button:disabled { opacity: .5; }
     <input id="numberInput" type="number" min="1" max="10000">
     <div class="label">来場予定時刻</div>
     <input id="timeInput" type="time">
-    <button id="updateButton">更新する</button>
+<button id="updateButton">更新する</button>
+<button id="resetButton" style="width:100%; margin-top:20px; background:#64748b;">受付をリセット</button>
     <p id="message"></p>
   </section>
 </main>
@@ -232,6 +233,49 @@ document.getElementById("updateButton")
     if (!response.ok || !result.success) {
       message.textContent =
         result.error || "更新できませんでした";
+      button.disabled = false;
+      return;
+    }
+
+    showView();
+
+  } catch (error) {
+    message.textContent = "通信に失敗しました";
+    button.disabled = false;
+  }
+});
+
+document.getElementById("resetButton")
+.addEventListener("click", async () => {
+  if (!confirm("受付番号を0に戻しますか？\n前日までの履歴は残ります。")) {
+    return;
+  }
+
+  const button = document.getElementById("resetButton");
+  const message = document.getElementById("message");
+
+  button.disabled = true;
+  message.textContent = "リセットしています…";
+
+  try {
+    const response = await fetch(FUNCTION_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "apikey": SUPABASE_PUBLISHABLE_KEY,
+        "Authorization": "Bearer " + SUPABASE_PUBLISHABLE_KEY
+      },
+      body: JSON.stringify({
+        code: enteredCode,
+        action: "reset"
+      })
+    });
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+      message.textContent =
+        result.error || "リセットできませんでした";
       button.disabled = false;
       return;
     }
